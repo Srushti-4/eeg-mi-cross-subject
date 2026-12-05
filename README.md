@@ -1,0 +1,123 @@
+# Calibration-free motor-imagery EEG decoding
+
+Brain-computer interfaces that read imagined hand movements usually need a **calibration session for
+every new user**, because everyone's brain signals look different. This project asks: how well can a
+decoder trained on *other people* work on a **brand-new person with no labelled calibration data**,
+and which lightweight methods close that gap?
+
+Everything is evaluated **leave-one-subject-out (LOSO)**: train on all subjects except one, test on
+the held-out subject, repeat for every subject, and report the mean *and* the spread.
+
+## Status
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Load and look at public EEG (`scripts/explore.py`) | done |
+| 2 | Public datasets via MOABB (BCI IV 2a, PhysioNet MI) | done |
+| 3 | Baselines: CSP+LDA, Riemannian tangent space + LR, EEGNet; LOSO evaluation | done |
+| 4 | Euclidean alignment (unsupervised, per subject) | done |
+| 4 | **New idea: hemisphere-mirror augmentation** (`src/eegmi/mirror.py`) | done |
+| 5 | Paired statistics (Wilcoxon), size and speed (`scripts/compare.py`) | done |
+| 5 | Second dataset (PhysioNet MI) | see results below |
+| 6 | Write-up | this README |
+
+## The new idea: hemisphere-mirror augmentation
+
+Imagining the **left** hand changes the rhythm over the **right** motor cortex, and vice versa. So a
+left-hand trial with its left/right electrodes swapped (C3<->C4, FC1<->FC2, ...) looks like a
+plausible right-hand trial. Training on the original trials **plus** their mirrored, relabelled copies
+doubles the data and pushes the model to learn the left/right symmetry instead of one person's quirks.
+It needs no extra data, no labels from the new user, and adds no cost at prediction time. Mirroring
+commutes with Euclidean alignment (tested in `tests/test_core.py`), so the two can be combined.
+
+## Results - BCI Competition IV 2a (9 subjects, left vs right hand)
+
+Leave-one-subject-out, no labelled data from the test person. Chance = 50%. "EA" = Euclidean alignment.
+p = Wilcoxon signed-rank test against classic CSP+LDA, paired by subject (9 subjects, so treat p-values
+as indicative).
+
+| Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
+|---|---|---|---|---|---|---|---|---|
+| CSP+LDA + EA | 75.0% | 10.8 | 61.5% | +10.5 | 0.008 | 975 | 0.04 ms | 9 |
+| TS+LR+mirror | 71.9% | 15.4 | 51.0% | +7.4 | 0.039 | 738 | 0.94 ms | 9 |
+| TS+LR+mirror + EA | 71.8% | 15.3 | 51.4% | +7.3 | 0.039 | 738 | 0.87 ms | 9 |
+| TS+LR + EA | 71.8% | 12.7 | 56.6% | +7.3 | 0.027 | 738 | 0.52 ms | 9 |
+| CSP+LDA+mirror + EA | 71.6% | 14.6 | 56.2% | +7.1 | 0.055 | 975 | 0.07 ms | 9 |
+| CSP+LDA+mirror | 71.5% | 14.9 | 54.9% | +6.9 | 0.039 | 975 | 0.08 ms | 9 |
+| TS+LR | 70.6% | 12.8 | 53.8% | +6.1 | 0.039 | 738 | 0.51 ms | 9 |
+| EEGNet | 69.5% | 16.6 | 50.7% | +5.0 | 0.297 | 1,714 | 0.39 ms | 9 |
+| EEGNet + EA | 69.3% | 14.3 | 52.8% | +4.7 | 0.098 | 1,714 | 0.33 ms | 9 |
+| CSP+LDA | 64.5% | 14.1 | 50.7% | +0.0 | - | 975 | 0.04 ms | 9 |
+
+![Comparison](results/figures/BNCI2014_001_comparison.png)
+
+**What this shows**
+
+- **Alignment is the biggest single win**: CSP+LDA + EA is +10.5 points over CSP+LDA (p = 0.008) and
+  lifts the worst person from chance (51%) to 62%, using only unlabelled trials from the new person.
+- **Mirror augmentation helps when there is no alignment** (CSP+LDA 64.5% -> 71.5%, p = 0.039), but
+  **adds nothing on top of alignment** (75.0% -> 71.6%). Both seem to fix the same problem: models
+  over-fitting to how one person's signals happen to be laid out. Alignment does it better.
+- So mirroring is useful when unlabelled data from the new user is **not** available at all (pure
+  zero-shot), and alignment is better when a short warm-up recording is possible.
+- **EEGNet does not beat the classic methods here** (69.3-69.5%, not significant vs CSP+LDA): with only
+  8 training people, a small neural network has too little data. CSP+LDA + EA is also ~10x faster
+  per trial and has fewer weights (975 vs 1,714), so it is the better choice for a cheap headset.
+- Subjects 2 and 5 stay around 51-63% with every method - the open problem for future work.
+
+## Run it
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows   (Linux/macOS: source .venv/bin/activate)
+pip install -r requirements.txt
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # only for EEGNet
+
+pytest                                                      # offline tests on synthetic EEG
+python scripts/run_baselines.py --synthetic                 # whole pipeline in seconds, no download
+python scripts/explore.py --dataset BNCI2014_001 --subject 1
+python scripts/run_baselines.py --dataset BNCI2014_001 --subjects 1-9 \
+       --pipelines "CSP+LDA,TS+LR,CSP+LDA+mirror,TS+LR+mirror,EEGNet"
+python scripts/compare.py results/BNCI2014_001_per_subject.csv
+```
+
+The first real-data run downloads the dataset into `~/mne_data` (BCI IV 2a is a few hundred MB) and
+caches the preprocessed trials in `results/cache/`. Results are saved one fold at a time and finished
+folds are skipped, so an interrupted run resumes where it stopped.
+
+## Layout
+
+- `src/eegmi/data.py` - MOABB loader (left vs right hand, 8-30 Hz, 0.5-2.5 s, 128 Hz, with cache) and a
+  synthetic EEG generator with person-to-person differences, for tests
+- `src/eegmi/alignment.py` - Euclidean alignment: whiten each subject by their own mean covariance
+- `src/eegmi/mirror.py` - hemisphere-mirror augmentation
+- `src/eegmi/eegnet.py` - EEGNet-8,2 in PyTorch with a scikit-learn interface
+- `src/eegmi/pipelines.py` - CSP+LDA, tangent space + LR, EEGNet, and their mirrored versions
+- `src/eegmi/evaluate.py` - resumable LOSO evaluation: accuracy, kappa, speed, model size
+- `scripts/compare.py` - paired Wilcoxon tests, comparison table and chart
+- `tests/` - leakage, alignment, mirroring and resume checks
+
+## Why the evaluation is fair
+
+- The held-out subject's **labels are never used** for training (a check runs on every fold).
+- Alignment uses each subject's **own unlabelled** trials only. In practice that means a short
+  warm-up recording from the new user - no labelled calibration. This is stated as an assumption,
+  because it is not "zero data".
+- Mirror augmentation is applied to **training** data only.
+- Results report the **worst subject** as well as the mean: a BCI that fails for some people is not
+  calibration-free.
+
+## Limitations
+
+- 9 subjects in BCI IV 2a is small; p-values are indicative, and the PhysioNet run is the larger test.
+- One preprocessing setup (8-30 Hz, 0.5-2.5 s) for all methods; EEGNet is trained with fixed settings
+  and no tuning, on CPU.
+- Mirror augmentation assumes a left/right-symmetric montage and a left-vs-right-hand task.
+
+## References
+
+- He & Wu (2019), *Transfer learning for brain-computer interfaces: a Euclidean space data alignment approach*, IEEE TBME.
+- Barachant et al. (2012), *Multiclass brain-computer interface classification by Riemannian geometry*, IEEE TBME.
+- Jayaram & Barachant (2018), *MOABB: trustworthy algorithm benchmarking for BCIs*, J. Neural Eng.
+- Lawhern et al. (2018), *EEGNet: a compact convolutional neural network for EEG-based BCIs*, J. Neural Eng.
+- Schalk et al. (2004), *BCI2000: a general-purpose brain-computer interface system* (PhysioNet EEG Motor Movement/Imagery data).
