@@ -18,7 +18,7 @@ the held-out subject, repeat for every subject, and report the mean *and* the sp
 | 4 | Euclidean alignment (unsupervised, per subject) | done |
 | 4 | **New idea: hemisphere-mirror augmentation** (`src/eegmi/mirror.py`) | done |
 | 5 | Paired statistics (Wilcoxon), size and speed (`scripts/compare.py`) | done |
-| 5 | Second dataset (PhysioNet MI) | see results below |
+| 5 | Second dataset (PhysioNet MI, 20 subjects) | done - see results below |
 | 6 | Write-up | this README |
 
 ## The new idea: hemisphere-mirror augmentation
@@ -65,6 +65,35 @@ as indicative).
   per trial and has fewer weights (975 vs 1,714), so it is the better choice for a cheap headset.
 - Subjects 2 and 5 stay around 51-63% with every method - the open problem for future work.
 
+## Results - PhysioNet MI (20 subjects, left vs right hand imagery)
+
+Same protocol on a second, harder dataset: 64 channels but only ~45 trials per person, recorded with a
+cheaper setup. 20 subjects (1-20; downloading all 109 was too slow for this run). EEGNet was not run here.
+
+| Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
+|---|---|---|---|---|---|---|---|---|
+| TS+LR + EA | 60.8% | 7.6 | 44.4% | +2.8 | 0.383 | 6,177 | 7.63 ms | 20 |
+| CSP+LDA+mirror | 60.7% | 13.5 | 42.2% | +2.7 | 0.191 | 8,199 | 0.21 ms | 20 |
+| CSP+LDA+mirror + EA | 60.3% | 15.1 | 40.0% | +2.3 | 0.477 | 8,199 | 0.16 ms | 20 |
+| TS+LR+mirror | 60.1% | 11.1 | 46.7% | +2.1 | 0.477 | 6,177 | 6.56 ms | 20 |
+| TS+LR | 59.0% | 8.8 | 44.4% | +1.0 | 0.872 | 6,177 | 5.64 ms | 20 |
+| TS+LR+mirror + EA | 58.7% | 9.2 | 44.4% | +0.7 | 0.777 | 6,177 | 6.85 ms | 20 |
+| CSP+LDA + EA | 58.2% | 10.2 | 40.0% | +0.2 | 1.000 | 8,199 | 0.15 ms | 20 |
+| CSP+LDA | 58.0% | 11.0 | 31.1% | +0.0 | - | 8,199 | 0.11 ms | 20 |
+
+![PhysioNet comparison](results/PhysionetMI_comparison.png)
+
+**What this shows**
+
+- Everything is much harder here (58-61%, vs 64-75% on BCI IV 2a), and **no method is significantly
+  better than CSP+LDA** (all p > 0.19). With ~45 short trials per person, each held-out score is noisy.
+- **Mirror augmentation still helps CSP+LDA** (+2.7 points) and lifts the worst person from 31% to 42% -
+  the same direction as on BCI IV 2a, but not significant.
+- **Euclidean alignment does not transfer** as well: it barely changes CSP+LDA (+0.2) here. Estimating a
+  64x64 reference covariance from ~45 trials is unreliable - a clear next step is shrinkage or fewer channels.
+- Honest summary: the BCI IV 2a gains are real there but **shrink on a second dataset**; a bigger sample
+  (all 109 PhysioNet subjects) is needed before claiming either method generalises.
+
 ## Run it
 
 ```bash
@@ -109,7 +138,7 @@ folds are skipped, so an interrupted run resumes where it stopped.
 
 ## Limitations
 
-- 9 subjects in BCI IV 2a is small; p-values are indicative, and the PhysioNet run is the larger test.
+- 9 subjects in BCI IV 2a is small; p-values are indicative. PhysioNet used 20 of 109 subjects and no EEGNet.
 - One preprocessing setup (8-30 Hz, 0.5-2.5 s) for all methods; EEGNet is trained with fixed settings
   and no tuning, on CPU.
 - Mirror augmentation assumes a left/right-symmetric montage and a left-vs-right-hand task.
