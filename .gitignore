@@ -11,3 +11,4 @@ mne_data/
 *.mat
 *.edf
 *.npz
+results/physionet109/

@@ -28,6 +28,15 @@ the held-out subject, repeat for every subject, and report the mean *and* the sp
 | 5 | Second dataset (PhysioNet MI: 20 subjects in detail, all 109 for the main result) | done - see results below |
 | 6 | Write-up | this README and [docs/writeup.pdf](docs/writeup.pdf) |
 
+## What alignment does, in one picture
+
+![Before and after alignment](results/alignment_picture.png)
+
+Every dot is one trial of brain signals, placed by its spatial pattern. **Before alignment, each person
+forms their own cluster**, so a decoder trained on other people meets a newcomer somewhere it has never
+seen. **After alignment, everyone is centred on the same point**, so the decoder's boundary fits a new
+person too. Alignment needs only unlabelled EEG from the new person (`scripts/alignment_picture.py`).
+
 ## The new idea: hemisphere-mirror augmentation
 
 Imagining the **left** hand changes the rhythm over the **right** motor cortex, and vice versa. So a
@@ -126,15 +135,38 @@ The full dataset, so the statistics are no longer limited by sample size:
 
 | Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
 |---|---|---|---|---|---|---|---|---|
+| CSP+LDA+mirror + EA | 69.0% | 14.5 | 42.2% | +7.3 | <0.001 | 889 | 0.09 ms | 109 |
 | CSP+LDA + EA | 68.9% | 14.4 | 40.0% | +7.2 | <0.001 | 889 | 0.05 ms | 109 |
 | CSP+LDA+mirror | 62.4% | 12.7 | 35.6% | +0.7 | 0.167 | 889 | 0.07 ms | 109 |
 | CSP+LDA | 61.7% | 13.2 | 37.8% | +0.0 | - | 889 | 0.09 ms | 109 |
 
 ![PhysioNet, 109 subjects](results/PhysionetMI109_motor_comparison.png)
 
+### Who does alignment help - and who does it fail?
+
+Per-person analysis of the 109-person run (`scripts/who_benefits.py`):
+
+- People: 109; improved 82, unchanged 11, worse 16; mean gain +7.2 points.
+- Gain vs distance from the group's average signals: Spearman rho = +0.10, p = 0.28
+- Gain vs accuracy without alignment: Spearman rho = -0.16, p = 0.097
+- Gain vs mu-rhythm left/right difference: Spearman rho = +0.12, p = 0.21
+- closest third: mean gain +6.2 points, 26/37 improve
+- middle third: mean gain +8.2 points, 29/36 improve
+- farthest third: mean gain +7.2 points, 27/36 improve
+- People made worse: mean accuracy without alignment 63.5% vs 61.4% for the rest; mean loss -6.1.
+- For scale: with ~45 test trials, one person's accuracy has a standard error of about 7 points, so losses of this size are within noise.
+
+![Who benefits](results/who_benefits.png)
+
+The benefit is **broad, not limited to unusual people**: it does not depend on how different a person's
+signals are from the group, on their starting accuracy, or on the strength of their mu rhythm. The 16 people
+made worse lose about 6 points on average - within the noise of a 45-trial test. A real gain for those
+people needs more test trials per person, not a different method.
+
 - **Alignment holds at scale: 61.7% -> 68.9% (+7.2 points, p = 5e-12); 82 of 109 people improve.**
-- Mirroring alone gives only +0.7 (p = 0.17) here: with 108 training people, there is already enough
-  variety that doubling the data adds little. Mirror + alignment on 109 people is being added.
+- Mirroring adds little at this scale: alone +0.7 (p = 0.17), and on top of alignment 69.0% vs 68.9%
+  (p = 0.89; 34 people better, 38 worse). With 108 training people there is already enough variety. So
+  mirroring is useful when training data is scarce (9 people, or few trials per person), not at scale.
 
 ### All 64 electrodes vs the 21 motor electrodes
 
@@ -221,6 +253,8 @@ python scripts/run_baselines.py --dataset PhysionetMI --subjects 1-20 --shrink 0
 python scripts/warmup.py --dataset BNCI2014_001 --subjects 1-9 --n 5,10,20,40,all
 python scripts/cross_dataset.py --train PhysionetMI:1-20 --test BNCI2014_001:1-9
 python scripts/export_web.py web.json                       # data for the portfolio demo
+python scripts/who_benefits.py results/PhysionetMI109_motor_per_subject.csv
+python scripts/alignment_picture.py
 ```
 
 The first real-data run downloads the dataset into `~/mne_data` (BCI IV 2a is a few hundred MB) and
