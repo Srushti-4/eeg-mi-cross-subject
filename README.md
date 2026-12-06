@@ -5,6 +5,8 @@ every new user**, because everyone's brain signals look different. This project 
 decoder trained on *other people* work on a **brand-new person with no labelled calibration data**,
 and which lightweight methods close that gap?
 
+**Read the 2-page write-up: [docs/writeup.pdf](docs/writeup.pdf)** · Interactive results: https://srushtimohire.com/projects/eeg-bci/
+
 Everything is evaluated **leave-one-subject-out (LOSO)**: train on all subjects except one, test on
 the held-out subject, repeat for every subject, and report the mean *and* the spread.
 
@@ -19,7 +21,7 @@ the held-out subject, repeat for every subject, and report the mean *and* the sp
 | 4 | **New idea: hemisphere-mirror augmentation** (`src/eegmi/mirror.py`) | done |
 | 5 | Paired statistics (Wilcoxon), size and speed (`scripts/compare.py`) | done |
 | 5 | Second dataset (PhysioNet MI, 20 subjects) | done - see results below |
-| 6 | Write-up | this README |
+| 6 | Write-up | this README and [docs/writeup.pdf](docs/writeup.pdf) |
 
 ## The new idea: hemisphere-mirror augmentation
 
@@ -101,7 +103,7 @@ all 64 channels boosts the many non-motor electrodes (frontal, occipital) as muc
 their noise drowns the signal. I tested both:
 
 - **(a) Shrinkage** (`--shrink 0.5`, reference pulled halfway towards identity): CSP+LDA + EA goes from
-  58.2% to only 59.2%. Not the main problem - with ~45 trials x 256 samples the covariance is estimated well.
+  58.2% to only 59.2%, and TS+LR + EA drops from 60.8% to 59.4%. Not the main problem - with ~45 trials x 256 samples the covariance is estimated well.
 - **(b) Only the 21 motor-cortex electrodes** (`--channels motor`, the same area BCI IV 2a covers):
 
 | Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
