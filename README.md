@@ -101,6 +101,7 @@ over the motor cortex (`--channels motor`, the same area BCI IV 2a covers).
 | TS+LR+mirror + EA | 63.2% | 15.0 | 42.2% | +3.9 | 0.155 | 673 | 1.79 ms | 20 |
 | TS+LR+mirror | 62.3% | 13.0 | 37.8% | +3.0 | 0.155 | 673 | 0.71 ms | 20 |
 | CSP+LDA+mirror | 61.9% | 13.9 | 40.0% | +2.6 | 0.170 | 889 | 0.06 ms | 20 |
+| EEGNet + EA | 60.8% | 10.5 | 42.2% | +1.4 | 0.513 | 1,698 | 0.47 ms | 20 |
 | TS+LR + EA | 59.8% | 12.5 | 37.8% | +0.4 | 0.827 | 673 | 2.29 ms | 20 |
 | CSP+LDA | 59.3% | 15.2 | 33.3% | +0.0 | - | 889 | 0.06 ms | 20 |
 | TS+LR | 57.9% | 11.8 | 37.8% | -1.4 | 0.856 | 673 | 0.65 ms | 20 |
@@ -113,7 +114,8 @@ over the motor cortex (`--channels motor`, the same area BCI IV 2a covers).
 - **The result replicates**: alignment lifts CSP+LDA from 59.3% to 65.1% (p = 0.006).
 - **Mirror + alignment is the best method here** (66.1%, p = 0.002). With only ~45 trials per person,
   doubling the training data with mirrored copies adds on top of alignment.
-- TS+LR gains little from alignment on this dataset (57.9% -> 59.8%); EEGNet without alignment is at 57.1%.
+- TS+LR gains little from alignment on this dataset (57.9% -> 59.8%). EEGNet gains from it (57.1% -> 60.8%)
+  but stays well behind CSP+LDA + EA - again, too little data per person for a neural network.
 - Runs on all 64 channels and all 109 PhysioNet subjects are in progress.
 
 ## Cross-dataset: train in one lab, test in another
