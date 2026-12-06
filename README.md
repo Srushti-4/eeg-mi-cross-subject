@@ -116,7 +116,31 @@ over the motor cortex (`--channels motor`, the same area BCI IV 2a covers).
   doubling the training data with mirrored copies adds on top of alignment.
 - TS+LR gains little from alignment on this dataset (57.9% -> 59.8%). EEGNet gains from it (57.1% -> 60.8%)
   but stays well behind CSP+LDA + EA - again, too little data per person for a neural network.
-- Runs on all 64 channels and all 109 PhysioNet subjects are in progress.
+- A run on all 109 PhysioNet subjects is in progress.
+
+### All 64 electrodes vs the 21 motor electrodes
+
+Same 20 people, every electrode on the cap:
+
+| Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
+|---|---|---|---|---|---|---|---|---|
+| CSP+LDA + EA | 67.3% | 13.4 | 42.2% | +9.3 | 0.001 | 8,199 | 0.22 ms | 20 |
+| CSP+LDA+mirror + EA | 64.2% | 16.1 | 33.3% | +6.2 | 0.048 | 8,199 | 0.27 ms | 20 |
+| TS+LR + EA | 61.6% | 11.3 | 37.8% | +3.6 | 0.285 | 6,177 | 8.91 ms | 20 |
+| CSP+LDA+mirror | 60.7% | 13.5 | 42.2% | +2.7 | 0.191 | 8,199 | 0.21 ms | 20 |
+| TS+LR+mirror + EA | 60.7% | 13.3 | 42.2% | +2.7 | 0.327 | 6,177 | 5.54 ms | 20 |
+| TS+LR+mirror | 60.1% | 11.1 | 46.7% | +2.1 | 0.477 | 6,177 | 6.56 ms | 20 |
+| TS+LR | 59.0% | 8.8 | 44.4% | +1.0 | 0.872 | 6,177 | 5.64 ms | 20 |
+| CSP+LDA | 58.0% | 11.0 | 31.1% | +0.0 | - | 8,199 | 0.11 ms | 20 |
+
+![PhysioNet, 64 channels](results/PhysionetMI_comparison.png)
+
+- **With all 64 electrodes, alignment gives the best PhysioNet result**: CSP+LDA + EA 67.3% (+9.3, p = 0.001),
+  vs 65.1% with the 21 motor electrodes. Restricting to motor electrodes is a size/speed trade-off
+  (889 vs 8,199 weights, ~2 points lower), not needed for accuracy.
+- Mirroring helps on top of alignment with the 21 motor electrodes (66.1%) but not with all 64 (64.2%):
+  the left/right pairs of distant electrodes (frontal, temporal, occipital) are less symmetric in function.
+- Shrinking the alignment reference towards identity (`--shrink 0.5`) hurts: CSP+LDA + EA drops to 59.9%.
 
 ## Cross-dataset: train in one lab, test in another
 
