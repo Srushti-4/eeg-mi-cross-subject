@@ -7,6 +7,9 @@ every new user**, because everyone's brain signals look different. This project 
 decoder trained on *other people* work on a **brand-new person with no labelled calibration data**,
 and which lightweight methods close that gap?
 
+**Headline: Euclidean alignment from unlabelled EEG lifts calibration-free accuracy on all 109 PhysioNet people
+(61.7% -> 68.9%, p = 5e-12) and on BCI IV 2a (64.5% -> 75.0%).**
+
 **Read the 2-page write-up: [docs/writeup.pdf](docs/writeup.pdf)** · Interactive results: https://srushtimohire.com/projects/eeg-bci/
 
 Everything is evaluated **leave-one-subject-out (LOSO)**: train on all subjects except one, test on
@@ -22,7 +25,7 @@ the held-out subject, repeat for every subject, and report the mean *and* the sp
 | 4 | Euclidean alignment (unsupervised, per subject) | done |
 | 4 | **New idea: hemisphere-mirror augmentation** (`src/eegmi/mirror.py`) | done |
 | 5 | Paired statistics (Wilcoxon), size and speed (`scripts/compare.py`) | done |
-| 5 | Second dataset (PhysioNet MI, 20 subjects; all 109 in progress) | done - see results below |
+| 5 | Second dataset (PhysioNet MI: 20 subjects in detail, all 109 for the main result) | done - see results below |
 | 6 | Write-up | this README and [docs/writeup.pdf](docs/writeup.pdf) |
 
 ## The new idea: hemisphere-mirror augmentation
@@ -116,7 +119,22 @@ over the motor cortex (`--channels motor`, the same area BCI IV 2a covers).
   doubling the training data with mirrored copies adds on top of alignment.
 - TS+LR gains little from alignment on this dataset (57.9% -> 59.8%). EEGNet gains from it (57.1% -> 60.8%)
   but stays well behind CSP+LDA + EA - again, too little data per person for a neural network.
-- A run on all 109 PhysioNet subjects is in progress.
+
+### All 109 PhysioNet subjects (21 motor electrodes)
+
+The full dataset, so the statistics are no longer limited by sample size:
+
+| Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
+|---|---|---|---|---|---|---|---|---|
+| CSP+LDA + EA | 68.9% | 14.4 | 40.0% | +7.2 | <0.001 | 889 | 0.05 ms | 109 |
+| CSP+LDA+mirror | 62.4% | 12.7 | 35.6% | +0.7 | 0.167 | 889 | 0.07 ms | 109 |
+| CSP+LDA | 61.7% | 13.2 | 37.8% | +0.0 | - | 889 | 0.09 ms | 109 |
+
+![PhysioNet, 109 subjects](results/PhysionetMI109_motor_comparison.png)
+
+- **Alignment holds at scale: 61.7% -> 68.9% (+7.2 points, p = 5e-12); 82 of 109 people improve.**
+- Mirroring alone gives only +0.7 (p = 0.17) here: with 108 training people, there is already enough
+  variety that doubling the data adds little. Mirror + alignment on 109 people is being added.
 
 ### All 64 electrodes vs the 21 motor electrodes
 
@@ -140,7 +158,7 @@ Same 20 people, every electrode on the cap:
   (889 vs 8,199 weights, ~2 points lower), not needed for accuracy.
 - Mirroring helps on top of alignment with the 21 motor electrodes (66.1%) but not with all 64 (64.2%):
   the left/right pairs of distant electrodes (frontal, temporal, occipital) are less symmetric in function.
-- Shrinking the alignment reference towards identity (`--shrink 0.5`) hurts: CSP+LDA + EA drops to 59.9%.
+- Shrinking the alignment reference towards identity (`--shrink 0.5`) does not help: CSP+LDA + EA drops to 59.9%, TS+LR + EA is unchanged (61.6% -> 61.7%).
 
 ## Cross-dataset: train in one lab, test in another
 
@@ -234,7 +252,7 @@ folds are skipped, so an interrupted run resumes where it stopped.
 
 ## Limitations
 
-- 9 subjects in BCI IV 2a is small; p-values are indicative. PhysioNet results so far use 20 of 109 subjects.
+- 9 subjects in BCI IV 2a is small, so its p-values are indicative; the main PhysioNet result uses all 109.
 - One preprocessing setup (8-30 Hz, 0.5-2.5 s) for all methods; EEGNet is trained with fixed settings
   and no tuning, on CPU.
 - Mirror augmentation assumes a left/right-symmetric montage and a left-vs-right-hand task.

@@ -22,6 +22,10 @@ def label(pipeline: str, aligned: bool) -> str:
     return f"{pipeline}{' + EA' if aligned else ''}"
 
 
+def fmt_p(p) -> str:
+    return "-" if p is None else "<0.001" if p < 0.001 else f"{p:.3f}"
+
+
 def main(path: str, reference: str = "CSP+LDA") -> int:
     r = pd.read_csv(path)
     r["method"] = [label(p, a) for p, a in zip(r.pipeline, r.aligned, strict=True)]
@@ -43,7 +47,7 @@ def main(path: str, reference: str = "CSP+LDA") -> int:
         s = stats.loc[m]
         rows.append(f"| {m} | {s['mean'] * 100:.1f}% | {s['std'] * 100:.1f} | {s['worst'] * 100:.1f}% | "
                     f"{(s['mean'] - stats.loc[ref, 'mean']) * 100:+.1f} | "
-                    f"{'-' if p is None else f'{p:.3f}'} | {int(s['params']):,} | {s['ms']:.2f} ms | {int(s['n'])} |")
+                    f"{fmt_p(p)} | {int(s['params']):,} | {s['ms']:.2f} ms | {int(s['n'])} |")
     head = (f"| Method | Mean accuracy | Std | Worst person | vs {ref} (points) | p (Wilcoxon) "
             "| Weights | Time/trial | Subjects |")
     md = [head,
