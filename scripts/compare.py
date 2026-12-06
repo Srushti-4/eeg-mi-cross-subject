@@ -30,6 +30,10 @@ def main(path: str, reference: str = "CSP+LDA") -> int:
     stats = r.groupby("method").agg(mean=("accuracy", "mean"), std=("accuracy", "std"),
                                     worst=("accuracy", "min"), ms=("ms_per_trial", "mean"),
                                     params=("n_params", "median"), n=("subject", "nunique"))
+    partial = stats.index[stats.n < stats.n.max()]
+    if len(partial):  # a run still in progress: compare only methods tested on every person
+        print(f"skipping (not all subjects yet): {', '.join(partial)}")
+        stats = stats.drop(partial)
     rows = []
     for m in stats.sort_values("mean", ascending=False).index:
         both = wide[[m, ref]].dropna()

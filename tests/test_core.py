@@ -114,3 +114,10 @@ def test_pick_motor_channels():
     X = np.zeros((2, 4, 10))
     Xp, names = pick_channels(X, ["Fp1", "C3..", "Cz", "O1"], MOTOR_CHANNELS)
     assert Xp.shape == (2, 2, 10) and names == ["C3..", "Cz"]
+
+
+def test_alignment_works_at_eeg_scale(data):
+    """Real EEG is in volts (~1e-5): alignment must still whiten, not be clipped away."""
+    X, _, groups = data
+    one = X[groups == 1] * 1e-5
+    assert np.allclose(reference_matrix(align(one)), np.eye(X.shape[1]), atol=1e-6)

@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -r requirements.txt ruff
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Lint
+        run: ruff check .
+      - name: Tests (synthetic EEG, no downloads)
+        run: pytest -q
+      - name: Whole pipeline on synthetic EEG
+        run: python scripts/run_baselines.py --synthetic --out /tmp/results

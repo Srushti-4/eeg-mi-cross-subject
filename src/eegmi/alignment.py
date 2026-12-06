@@ -14,7 +14,9 @@ import numpy as np
 
 def _inv_sqrt(mat: np.ndarray) -> np.ndarray:
     vals, vecs = np.linalg.eigh(mat)
-    vals = np.clip(vals, 1e-10, None)
+    # Relative floor: EEG in volts has covariance eigenvalues ~1e-12, so an absolute floor would
+    # clip every one of them and silently undo the whitening.
+    vals = np.clip(vals, vals.max() * 1e-12, None)
     return (vecs * (1.0 / np.sqrt(vals))) @ vecs.T
 
 

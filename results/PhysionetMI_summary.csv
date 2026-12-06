@@ -1,9 +1,0 @@
-pipeline,aligned,mean_accuracy,std_accuracy,worst_subject,best_subject,mean_kappa,ms_per_trial,n_params,subjects
-TS+LR,True,0.608,0.076,0.444,0.8,0.216,7.635,6177.0,20
-CSP+LDA+mirror,False,0.607,0.135,0.422,0.978,0.215,0.209,8199.0,20
-CSP+LDA+mirror,True,0.603,0.151,0.4,0.911,0.207,0.165,8199.0,20
-TS+LR+mirror,False,0.601,0.111,0.467,0.822,0.203,6.559,6177.0,20
-TS+LR,False,0.59,0.088,0.444,0.756,0.181,5.642,6177.0,20
-TS+LR+mirror,True,0.587,0.092,0.444,0.733,0.172,6.853,6177.0,20
-CSP+LDA,True,0.582,0.102,0.4,0.756,0.166,0.151,8199.0,20
-CSP+LDA,False,0.58,0.11,0.311,0.844,0.16,0.111,8199.0,20
