@@ -18,6 +18,20 @@ DATASETS = {
 }
 
 
+# Electrodes over the motor cortex (10-10 names). Hand imagery changes the mu/beta rhythm here.
+MOTOR_CHANNELS = ["FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
+                  "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6"]
+
+
+def pick_channels(X: np.ndarray, ch_names: list[str], keep: list[str]):
+    """Keep only the listed channels (case-insensitive, in the data's order)."""
+    want = {c.lower() for c in keep}
+    idx = [i for i, c in enumerate(ch_names) if c.strip(".").lower() in want]
+    if not idx:
+        raise ValueError("None of the requested channels are in this dataset.")
+    return X[:, idx], [ch_names[i] for i in idx]
+
+
 def parse_subjects(text: str) -> list[int]:
     """'1-3,7' -> [1, 2, 3, 7]."""
     out: list[int] = []

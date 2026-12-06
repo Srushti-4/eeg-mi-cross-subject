@@ -42,7 +42,8 @@ def _done(checkpoint) -> set:
 
 def evaluate(X: np.ndarray, y: np.ndarray, groups: np.ndarray, pipelines: list[str] | None = None,
              alignment: tuple[bool, ...] = (False, True), ch_names: list[str] | None = None,
-             test_subjects=None, checkpoint=None, verbose: bool = True) -> pd.DataFrame:
+             test_subjects=None, checkpoint=None, verbose: bool = True,
+             shrink: float = 0.0) -> pd.DataFrame:
     """One row per (pipeline, alignment, held-out subject) with accuracy, kappa and timing."""
     names = pipelines or ["CSP+LDA", "TS+LR"]
     unknown = set(names) - set(PIPELINES)
@@ -51,7 +52,7 @@ def evaluate(X: np.ndarray, y: np.ndarray, groups: np.ndarray, pipelines: list[s
     done = _done(checkpoint)
     rows = []
     for aligned in alignment:
-        Xa = align_per_subject(X, groups) if aligned else X
+        Xa = align_per_subject(X, groups, shrink) if aligned else X
         for name in names:
             for subject, train, test in loso_splits(groups, test_subjects):
                 if (name, aligned, int(subject)) in done:

@@ -89,10 +89,38 @@ cheaper setup. 20 subjects (1-20; downloading all 109 was too slow for this run)
   better than CSP+LDA** (all p > 0.19). With ~45 short trials per person, each held-out score is noisy.
 - **Mirror augmentation still helps CSP+LDA** (+2.7 points) and lifts the worst person from 31% to 42% -
   the same direction as on BCI IV 2a, but not significant.
-- **Euclidean alignment does not transfer** as well: it barely changes CSP+LDA (+0.2) here. Estimating a
-  64x64 reference covariance from ~45 trials is unreliable - a clear next step is shrinkage or fewer channels.
+- **Euclidean alignment does not transfer** with all 64 channels: it barely changes CSP+LDA (+0.2). The fix
+  is below.
 - Honest summary: the BCI IV 2a gains are real there but **shrink on a second dataset**; a bigger sample
   (all 109 PhysioNet subjects) is needed before claiming either method generalises.
+
+### Why alignment failed on PhysioNet - and the fix
+
+Two possible causes: (a) the 64x64 reference covariance is estimated badly from few trials, or (b) whitening
+all 64 channels boosts the many non-motor electrodes (frontal, occipital) as much as the motor ones, so
+their noise drowns the signal. I tested both:
+
+- **(a) Shrinkage** (`--shrink 0.5`, reference pulled halfway towards identity): CSP+LDA + EA goes from
+  58.2% to only 59.2%. Not the main problem - with ~45 trials x 256 samples the covariance is estimated well.
+- **(b) Only the 21 motor-cortex electrodes** (`--channels motor`, the same area BCI IV 2a covers):
+
+| Method | Mean accuracy | Std | Worst person | vs CSP+LDA (points) | p (Wilcoxon) | Weights | Time/trial | Subjects |
+|---|---|---|---|---|---|---|---|---|
+| TS+LR+mirror + EA | 63.4% | 15.2 | 46.7% | +4.1 | 0.147 | 673 | 0.68 ms | 20 |
+| CSP+LDA + EA | 63.2% | 15.1 | 40.0% | +3.9 | 0.079 | 889 | 0.06 ms | 20 |
+| CSP+LDA+mirror + EA | 63.0% | 15.2 | 42.2% | +3.7 | 0.139 | 889 | 0.06 ms | 20 |
+| TS+LR+mirror | 62.3% | 13.0 | 37.8% | +3.0 | 0.155 | 673 | 0.71 ms | 20 |
+| CSP+LDA+mirror | 61.9% | 13.9 | 40.0% | +2.6 | 0.170 | 889 | 0.06 ms | 20 |
+| CSP+LDA | 59.3% | 15.2 | 33.3% | +0.0 | - | 889 | 0.06 ms | 20 |
+| TS+LR | 57.9% | 11.8 | 37.8% | -1.4 | 0.856 | 673 | 0.65 ms | 20 |
+| TS+LR + EA | 57.1% | 10.5 | 42.2% | -2.2 | 0.672 | 673 | 0.72 ms | 20 |
+
+![PhysioNet motor channels](results/PhysionetMI_motor_comparison.png)
+
+With motor channels only, **alignment works again** (CSP+LDA 59.3% -> 63.2%, p = 0.079) and alignment plus
+mirroring is the best combination (63.4%). Every method is also ~2-10x faster per trial and ~9x smaller. So
+cause (b): on a dense cap, pick the motor electrodes before aligning. With 20 people the gains are still
+not significant at p < 0.05 - the 109-subject run is the test.
 
 ## Run it
 
@@ -108,6 +136,10 @@ python scripts/explore.py --dataset BNCI2014_001 --subject 1
 python scripts/run_baselines.py --dataset BNCI2014_001 --subjects 1-9 \
        --pipelines "CSP+LDA,TS+LR,CSP+LDA+mirror,TS+LR+mirror,EEGNet"
 python scripts/compare.py results/BNCI2014_001_per_subject.csv
+
+python scripts/download_physionet.py 1 109 --workers 6      # PhysioNet, parallel download
+python scripts/run_baselines.py --dataset PhysionetMI --subjects 1-20 --channels motor        --pipelines "CSP+LDA,TS+LR,CSP+LDA+mirror,TS+LR+mirror"
+python scripts/run_baselines.py --dataset PhysionetMI --subjects 1-20 --shrink 0.5 --alignment on
 ```
 
 The first real-data run downloads the dataset into `~/mne_data` (BCI IV 2a is a few hundred MB) and
@@ -119,6 +151,7 @@ folds are skipped, so an interrupted run resumes where it stopped.
 - `src/eegmi/data.py` - MOABB loader (left vs right hand, 8-30 Hz, 0.5-2.5 s, 128 Hz, with cache) and a
   synthetic EEG generator with person-to-person differences, for tests
 - `src/eegmi/alignment.py` - Euclidean alignment: whiten each subject by their own mean covariance
+  (optional shrinkage)
 - `src/eegmi/mirror.py` - hemisphere-mirror augmentation
 - `src/eegmi/eegnet.py` - EEGNet-8,2 in PyTorch with a scikit-learn interface
 - `src/eegmi/pipelines.py` - CSP+LDA, tangent space + LR, EEGNet, and their mirrored versions

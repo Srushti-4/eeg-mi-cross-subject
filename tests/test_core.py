@@ -98,3 +98,19 @@ def test_checkpoint_resumes(data, tmp_path):
                      checkpoint=ck, verbose=False)
     again = evaluate(X, y, groups, pipelines=["CSP+LDA"], alignment=(False,), checkpoint=ck, verbose=False)
     assert len(first) == 2 and sorted(again["subject"]) == [3, 4]
+
+
+def test_shrunk_alignment_is_between_raw_and_full(data):
+    X, _, groups = data
+    one = X[groups == 1]
+    assert np.allclose(align(one, shrink=0.0), align(one))
+    full = reference_matrix(align(one))
+    half = reference_matrix(align(one, shrink=0.5))
+    assert np.allclose(full, np.eye(X.shape[1]), atol=1e-6) and not np.allclose(half, np.eye(X.shape[1]), atol=1e-3)
+
+
+def test_pick_motor_channels():
+    from eegmi.data import MOTOR_CHANNELS, pick_channels
+    X = np.zeros((2, 4, 10))
+    Xp, names = pick_channels(X, ["Fp1", "C3..", "Cz", "O1"], MOTOR_CHANNELS)
+    assert Xp.shape == (2, 2, 10) and names == ["C3..", "Cz"]

@@ -24,15 +24,23 @@ def reference_matrix(X: np.ndarray) -> np.ndarray:
     return covs.mean(axis=0)
 
 
-def align(X: np.ndarray) -> np.ndarray:
-    """Whiten one subject's trials by their own mean covariance."""
-    return np.einsum("cd,ndt->nct", _inv_sqrt(reference_matrix(X)), X)
+def shrink_reference(R: np.ndarray, shrink: float) -> np.ndarray:
+    """Pull R towards a scaled identity. With many channels, plain whitening boosts weak,
+    noise-dominated directions as much as the strong motor rhythms; shrinkage limits that."""
+    if not shrink:
+        return R
+    return (1.0 - shrink) * R + shrink * (np.trace(R) / R.shape[0]) * np.eye(R.shape[0])
 
 
-def align_per_subject(X: np.ndarray, groups: np.ndarray) -> np.ndarray:
+def align(X: np.ndarray, shrink: float = 0.0) -> np.ndarray:
+    """Whiten one subject's trials by their own (optionally shrunk) mean covariance."""
+    return np.einsum("cd,ndt->nct", _inv_sqrt(shrink_reference(reference_matrix(X), shrink)), X)
+
+
+def align_per_subject(X: np.ndarray, groups: np.ndarray, shrink: float = 0.0) -> np.ndarray:
     """Align each subject separately. Uses no labels, and never mixes data between subjects."""
     out = np.empty_like(X)
     for g in np.unique(groups):
         idx = groups == g
-        out[idx] = align(X[idx])
+        out[idx] = align(X[idx], shrink)
     return out
