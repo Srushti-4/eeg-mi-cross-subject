@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from eegmi.alignment import align, align_per_subject, reference_matrix  # noqa: E402
+from eegmi.alignment import align, align_online, align_per_subject, reference_matrix  # noqa: E402
 from eegmi.data import make_synthetic, parse_subjects  # noqa: E402
 from eegmi.evaluate import evaluate, loso_splits, summarise  # noqa: E402
 
@@ -121,3 +121,23 @@ def test_alignment_works_at_eeg_scale(data):
     X, _, groups = data
     one = X[groups == 1] * 1e-5
     assert np.allclose(reference_matrix(align(one)), np.eye(X.shape[1]), atol=1e-6)
+
+
+def test_online_alignment_is_causal_and_ends_at_offline(data):
+    X, _, groups = data
+    Xs = X[groups == groups[0]]
+    online = align_online(Xs)
+    # the last trial sees every trial, so it is aligned exactly like offline alignment
+    np.testing.assert_allclose(online[-1], align(Xs)[-1], rtol=1e-6, atol=1e-9)
+    # changing later trials never changes earlier aligned trials (no look-ahead)
+    changed = Xs.copy()
+    changed[10:] *= 3.0
+    np.testing.assert_allclose(align_online(changed)[:10], online[:10])
+
+
+def test_online_alignment_works_at_eeg_scale(data):
+    X, _, groups = data
+    Xs = X[groups == groups[0]] * 1e-6                      # volts
+    online = align_online(Xs)
+    np.testing.assert_allclose(online[-1], align(Xs)[-1], rtol=1e-6, atol=1e-9)
+    assert np.isfinite(online).all() and np.abs(online).max() > 1e-3   # whitened, not clipped to ~0

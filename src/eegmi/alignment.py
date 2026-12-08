@@ -46,3 +46,18 @@ def align_per_subject(X: np.ndarray, groups: np.ndarray, shrink: float = 0.0) ->
         idx = groups == g
         out[idx] = align(X[idx], shrink)
     return out
+
+
+def align_online(X: np.ndarray, shrink: float = 0.0) -> np.ndarray:
+    """Causal (online) alignment for a new user, with no warm-up.
+
+    Trial k is whitened with the mean covariance of trials 0..k only - the trials the system has
+    already seen when it has to decode trial k. Uses no labels and never looks ahead, so it matches
+    real-time use from the very first trial. Trials must be in recording order.
+    """
+    covs = np.einsum("nct,ndt->ncd", X, X) / X.shape[-1]
+    running = np.cumsum(covs, axis=0) / np.arange(1, len(X) + 1)[:, None, None]
+    out = np.empty_like(X)
+    for k in range(len(X)):
+        out[k] = _inv_sqrt(shrink_reference(running[k], shrink)) @ X[k]
+    return out

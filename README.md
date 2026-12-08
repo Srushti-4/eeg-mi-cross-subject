@@ -27,6 +27,7 @@ the held-out subject, repeat for every subject, and report the mean *and* the sp
 | 5 | Paired statistics (Wilcoxon), size and speed (`scripts/compare.py`) | done |
 | 5 | Second dataset (PhysioNet MI: 20 subjects in detail, all 109 for the main result) | done - see results below |
 | 6 | Write-up | this README and [docs/writeup.pdf](docs/writeup.pdf) |
+| 7 | **Online alignment: no warm-up at all** (`scripts/online.py`) | done - see below |
 
 ## What alignment does, in one picture
 
@@ -100,6 +101,35 @@ PhysioNet (21 motor electrodes, scored after the first 20 trials):
 | TS+LR | 61.0% | 60.6% | 59.0% | 60.4% |
 
 CSP+LDA without alignment scores 59.3% there; 5 trials give 64.0% and 20 trials 66.4%.
+
+## No warm-up at all: online alignment
+
+A real-time BCI doesn't have to wait for a warm-up: it can update the alignment as trials arrive.
+`align_online` whitens trial *k* with the mean covariance of trials 1..*k* only - no labels and no look-ahead,
+so it can decode from the **very first trial** (`scripts/online.py`). Same models, same trials:
+
+| CSP+LDA, BCI IV 2a (9 people) | All trials | First 20 trials | After trial 40 |
+|---|---|---|---|
+| No alignment | 64.5% | 68.9% | 63.9% |
+| **Online alignment (from trial 1)** | **74.8%** | 77.2% | 74.7% |
+| Warm-up: first 5 trials (scored from trial 6) | 71.2% | 79.3% | 70.7% |
+| Offline: all trials, incl. future ones (upper bound) | 75.0% | 76.1% | 75.4% |
+
+| CSP+LDA, PhysioNet (20 people, 21 motor electrodes) | All trials | First 20 trials |
+|---|---|---|
+| No alignment | 59.3% | 57.0% |
+| **Online alignment (from trial 1)** | **65.7%** | 63.7% |
+| Warm-up: first 5 trials | 64.2% | 64.7% |
+| Offline: all trials (upper bound) | 65.1% | 63.2% |
+
+- **Online alignment matches the offline upper bound** (74.8% vs 75.0%, p = 0.79; 65.7% vs 65.1%, p = 0.90)
+  while using only past trials, and clearly beats no alignment (p = 0.008 on BCI IV 2a, p = 0.019 on
+  PhysioNet).
+- It is at least as good as a 5-trial warm-up later in the session (74.7% vs 70.7% after trial 40,
+  p = 0.055) - because it keeps improving its estimate instead of freezing it after 5 trials.
+- With TS+LR the gain is small (71.2% vs 70.6% on BCI IV 2a), as with offline alignment for that model.
+- Early-trial numbers are noisy: "trials 1-5" is only 45 trials on BCI IV 2a. Full tables, including
+  accuracy by trial number: [BCI IV 2a](results/BNCI2014_001_online.md), [PhysioNet](results/PhysionetMI_motor_online.md).
 
 ## Results - PhysioNet MI (20 subjects, 21 motor electrodes)
 
@@ -290,6 +320,8 @@ folds are skipped, so an interrupted run resumes where it stopped.
 - One preprocessing setup (8-30 Hz, 0.5-2.5 s) for all methods; EEGNet is trained with fixed settings
   and no tuning, on CPU.
 - Mirror augmentation assumes a left/right-symmetric montage and a left-vs-right-hand task.
+- Online alignment is simulated on recorded sessions in recording order; a live system would also have to
+  handle breaks, electrode drift and rest periods between trials.
 
 ## References
 
